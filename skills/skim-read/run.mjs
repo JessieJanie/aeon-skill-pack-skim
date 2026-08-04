@@ -164,8 +164,35 @@ async function main() {
     transport: http(process.env.BASE_RPC_URL ?? "https://mainnet.base.org"),
     chain: base,
   }).extend(publicActions);
+  // Enforce the ceiling AT THE SIGNING BOUNDARY, not just on the preflight
+  // quote: the payment client re-fetches its own 402 and pays whatever THAT
+  // response demands, so a substituted second quote must be caught here —
+  // the last point before an authorization exists.
+  const maxAtomic = BigInt(Math.round(MAX_PRICE_USD * 10 ** USDC_DECIMALS));
+  const guardedSignTypedData = (msg) => {
+    const chainId = Number(msg?.domain?.chainId);
+    const contract = String(msg?.domain?.verifyingContract ?? "").toLowerCase();
+    const value = msg?.message?.value;
+    if (chainId !== base.id || contract !== BASE_USDC) {
+      throw new Error(
+        `refusing to sign: authorization is not for USDC on Base mainnet (chainId=${chainId}, contract=${contract})`,
+      );
+    }
+    let atomic;
+    try {
+      atomic = BigInt(value);
+    } catch {
+      throw new Error(`refusing to sign: unreadable authorization value: ${value}`);
+    }
+    if (atomic < 0n || atomic > maxAtomic) {
+      throw new Error(
+        `refusing to sign: authorization for ${atomic} atomic USDC exceeds SKIM_MAX_PRICE_USD ceiling (${maxAtomic})`,
+      );
+    }
+    return account.signTypedData(msg);
+  };
   const signer = toClientEvmSigner(
-    { address: account.address, signTypedData: (msg) => account.signTypedData(msg) },
+    { address: account.address, signTypedData: guardedSignTypedData },
     wallet,
   );
   const client = new x402Client().register("eip155:8453", new ExactEvmScheme(signer));
@@ -179,7 +206,9 @@ async function main() {
       "paid read",
     );
   } catch (err) {
-    die(`paid read failed: ${err.message}`, 3);
+    const message = String(err?.message ?? err);
+    // Signing-guard rejections are permanent (spend-safety), not transient.
+    die(`paid read failed: ${message}`, message.includes("refusing to sign") ? 2 : 3);
   }
 
   const settleHeader = res.headers.get("x-payment-response");
