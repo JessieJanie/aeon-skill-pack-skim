@@ -1,0 +1,20 @@
+{
+  "name": "Skim Clean Reads",
+  "version": "1.0",
+  "description": "Pay-per-call clean web reads via x402 — any URL to clean markdown ~4x smaller than raw HTML, $0.002 USDC on Base, no API key.",
+  "author": "JessieJanie",
+  "license": "MIT",
+  "homepage": "https://skim402.com",
+  "skills": [
+    {
+      "slug": "skim-read",
+      "path": "skills/skim-read",
+      "description": "Read any URL as clean markdown via Skim's x402 endpoint — output ~4x smaller than raw HTML (fewer tokens per read), $0.002 per call, $0.005 with JS rendering.",
+      "category": "research",
+      "default_enabled": false,
+      "secrets_required": ["AEON_X402_WALLET_PRIVATE_KEY"],
+      "secrets_optional": ["SKIM_API_BASE", "SKIM_TIMEOUT_MS", "SKIM_MAX_PRICE_USD"],
+      "capabilities": ["external_api"]
+    }
+  ]
+}
