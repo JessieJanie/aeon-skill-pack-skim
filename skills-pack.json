@@ -13,7 +13,7 @@
       "category": "research",
       "default_enabled": false,
       "secrets_required": ["AEON_X402_WALLET_PRIVATE_KEY"],
-      "secrets_optional": ["SKIM_API_BASE", "SKIM_TIMEOUT_MS", "SKIM_MAX_PRICE_USD"],
+      "secrets_optional": ["SKIM_API_BASE", "SKIM_TIMEOUT_MS", "SKIM_MAX_PRICE_USD", "SKIM_OUTPUT_PATH"],
       "capabilities": ["external_api"]
     }
   ]

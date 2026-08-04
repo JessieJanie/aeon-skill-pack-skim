@@ -22,16 +22,29 @@ import { decodePaymentResponseHeader } from "@x402/core/http";
 import { ExactEvmScheme, toClientEvmSigner } from "@x402/evm";
 
 const API_BASE = (process.env.SKIM_API_BASE ?? "https://skim402.com").replace(/\/+$/, "");
-const TIMEOUT_MS = Number(process.env.SKIM_TIMEOUT_MS ?? 90_000);
-const WATCHDOG_MS = TIMEOUT_MS + 15_000;
-const MAX_PRICE_USD = Number(process.env.SKIM_MAX_PRICE_USD ?? 0.01);
 const OUTPUT_PATH = process.env.SKIM_OUTPUT_PATH ?? ".outputs/skim-read.md";
 const USDC_DECIMALS = 6;
+const BASE_CAIP = "eip155:8453";
+const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"; // USDC on Base mainnet
 
 function die(message, code) {
   console.error(`[skim-read] ${message}`);
   process.exit(code);
 }
+
+function envNumber(name, fallback, { min, max }) {
+  const raw = process.env[name];
+  if (raw == null || raw === "") return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < min || value > max) {
+    die(`${name}=${raw} is invalid (must be a number between ${min} and ${max})`, 2);
+  }
+  return value;
+}
+
+const TIMEOUT_MS = envNumber("SKIM_TIMEOUT_MS", 90_000, { min: 1_000, max: 600_000 });
+const WATCHDOG_MS = TIMEOUT_MS + 15_000;
+const MAX_PRICE_USD = envNumber("SKIM_MAX_PRICE_USD", 0.01, { min: 0.000001, max: 1 });
 
 function parseArgs(argv) {
   const out = { url: null, js: false };
@@ -76,14 +89,27 @@ function withWatchdog(promise, ms, label) {
   });
 }
 
-function quotedPriceUsd(accepts) {
-  const req = accepts.find(
-    (r) => r?.scheme === "exact" && String(r?.network).includes("8453"),
-  ) ?? accepts[0];
-  if (!req) return null;
-  const atomic = req.maxAmountRequired ?? req.amount ?? req.maxAmount;
-  if (atomic == null) return null;
-  return Number(atomic) / 10 ** USDC_DECIMALS;
+/**
+ * Bind the ceiling check to the ONE requirement we are willing to pay:
+ * scheme "exact", network Base mainnet, asset USDC. Anything else — absent,
+ * ambiguous, unknown asset, unreadable amount — is rejected before signing.
+ */
+function acceptableQuote(accepts) {
+  if (!Array.isArray(accepts)) return { error: "402 quote has no accepts[] array" };
+  const matches = accepts.filter(
+    (r) =>
+      r?.scheme === "exact" &&
+      r?.network === BASE_CAIP &&
+      String(r?.asset ?? "").toLowerCase() === BASE_USDC,
+  );
+  if (matches.length === 0) return { error: "no exact/Base-mainnet/USDC payment option in quote" };
+  if (matches.length > 1) return { error: "ambiguous quote: multiple exact/Base/USDC options" };
+  const atomic = matches[0].maxAmountRequired ?? matches[0].amount ?? matches[0].maxAmount;
+  const price = Number(atomic) / 10 ** USDC_DECIMALS;
+  if (atomic == null || !Number.isFinite(price) || price < 0) {
+    return { error: `unreadable quote amount: ${atomic}` };
+  }
+  return { price };
 }
 
 async function main() {
@@ -124,8 +150,8 @@ async function main() {
     }
   }
   if (!quote) quote = await preflight.json().catch(() => null);
-  const price = quotedPriceUsd(quote?.accepts ?? []);
-  if (price == null) die("402 response carried no readable price quote", 2);
+  const { price, error } = acceptableQuote(quote?.accepts);
+  if (error) die(`refusing to pay: ${error}`, 2);
   if (price > MAX_PRICE_USD) {
     die(`server quoted $${price} — over SKIM_MAX_PRICE_USD ceiling ($${MAX_PRICE_USD}); refusing to sign`, 2);
   }

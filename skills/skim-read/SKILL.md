@@ -57,8 +57,11 @@ Exit codes:
 
 - `0` — read completed, markdown written to the output path.
 - `2` — permanent failure (bad URL, price over ceiling, missing env).
-- `3` — transient failure (network, timeout, 5xx) — safe to retry;
-  unsettled x402 calls are never charged.
+- `3` — transient failure (network, timeout, 5xx). Usually safe to retry:
+  a call that never reached settlement is never charged. Rare edge: a
+  timeout can fire after payment settled but before the response arrived —
+  if spend must be exact, check the wallet's recent Base USDC transfers
+  before retrying.
 
 The runner prints the page title, word count, output size, and the
 settlement transaction (basescan link) when payment occurred.

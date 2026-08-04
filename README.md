@@ -41,8 +41,9 @@ Optional env: `SKIM_API_BASE`, `SKIM_TIMEOUT_MS` (default 90s),
   server quotes more than `SKIM_MAX_PRICE_USD`.
 - Every call has a hard timeout plus a watchdog — a stalled payment client
   becomes a retryable error, never a frozen agent.
-- Unsettled x402 calls are never charged, so retries after transient
-  failures are safe.
+- Calls that never reach settlement are never charged, so retries after
+  transient failures are generally safe. (Rare edge: a timeout can land
+  after settlement — check recent wallet transfers if spend must be exact.)
 
 ## Scheduling
 
