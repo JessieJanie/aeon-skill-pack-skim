@@ -1,13 +1,16 @@
 # Skim Clean Reads — Aeon skill pack
 
-Give your Aeon agent clean web reading it pays for by itself.
+This Aeon-specific skill pack gives an agent clean reads and optional
+JavaScript/browser rendering through Skim's x402 pay-per-call path.
+Skim Markdown is typically **~4x smaller than raw HTML in measured comparisons**.
 
-[Skim](https://skim402.com) turns any URL into clean markdown — **~4x smaller
-than the raw HTML**, so every downstream model step burns far fewer tokens.
-Pay-per-call over [x402](https://x402.org): **$0.002 USDC on Base** per read
-($0.005 with JavaScript rendering). No API key, no account, no subscription —
-the wallet is the meter.
+This adapter intentionally focuses on URL reads. Skim's broader API and MCP
+toolkit also supports batch reads, structured extraction, linked-page crawling,
+PDFs, page-change watches, and curated Signals. Card-plan API keys are the
+recommended setup outside this wallet-native Aeon adapter.
 
+Evaluate the full platform in the [Playground](https://skim402.com/playground)
+or [Workbench](https://skim402.com/workbench) before funding an agent wallet.
 ## Install
 
 From your Aeon checkout:
@@ -53,8 +56,10 @@ schedule.
 
 ## Try before funding a wallet
 
-Skim's MCP endpoint (`https://skim402.com/api/mcp`) has a small free tier —
-useful for checking output quality before you fund an agent wallet.
+Use Skim's [Playground](https://skim402.com/playground) for a quick clean read,
+or the [Workbench](https://skim402.com/workbench) to test batches, extraction,
+crawl, PDFs, watches, and Signals. The broader platform's recommended setup is
+a card-plan API key; this Aeon adapter remains x402-specific.
 
 ## Links
 
